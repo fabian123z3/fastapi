@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Asistencia</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            color: #333;
+            padding: 10px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            padding: 8px;
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        .title {
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 3px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 3px 6px;
+            border-radius: 8px;
+            font-size: 10px;
+            font-weight: 500;
+            margin-bottom: 5px;
+        }
+
+        .status.online {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.offline {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .main-buttons {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin: 8px 0;
+            flex-wrap: wrap;
+        }
+
+        .btn-main {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 30px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 120px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-main:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-entrada {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+            box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3);
+        }
+
+        .btn-entrada:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
+        }
+
+        .btn-salida {
+            background: linear-gradient(45deg, #dc3545, #fd7e14);
+            color: white;
+            box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
+        }
+
+        .btn-salida:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(220, 53, 69, 0.4);
+        }
+
+        .camera-section {
+            display: none;
+            margin: 5px 0;
+        }
+
+        .camera-section.active {
+            display: block;
+        }
+
+        .camera-container {
+            position: relative;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            margin: 3px auto;
+            max-width: 320px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .camera {
+            width: 100%;
+            height: 220px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .camera-placeholder {
+            width: 100%;
+            height: 220px;
+            background: linear-gradient(45deg, #f8f9fa, #e9ecef);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            font-size: 12px;
+            border: 2px dashed #ddd;
+            border-radius: 12px;
+        }
+
+        .face-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 140px;
+            height: 140px;
+            border: 3px solid #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.7);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.7); }
+            50% { box-shadow: 0 0 0 5px rgba(102, 126, 234, 0.5); }
+            100% { box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.7); }
+        }
+
+        .photo-button {
+            margin: 3px 0;
+            padding: 8px 16px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 100px;
+        }
+
+        .photo-button:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .photo-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .cancel-btn {
+            margin-top: 3px;
+            padding: 5px 10px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .cancel-btn:hover {
+            background: #5a6268;
+        }
+
+        .loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .loading.hidden {
+            display: none;
+        }
+
+        .spinner {
+            width: 30px;
+            height: 30px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .result {
+            margin: 3px 0;
+            padding: 6px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .result.success {
+            background: linear-gradient(45deg, #d4edda, #c3e6cb);
+            color: #155724;
+            border: 1px solid #28a745;
+        }
+
+        .result.error {
+            background: linear-gradient(45deg, #f8d7da, #f5c6cb);
+            color: #721c24;
+            border: 1px solid #dc3545;
+        }
+
+        .employee-info {
+            background: linear-gradient(45deg, #e3f2fd, #bbdefb);
+            border: 2px solid #2196f3;
+            border-radius: 8px;
+            padding: 8px;
+            margin: 3px 0;
+        }
+
+        .employee-name {
+            font-size: 14px;
+            font-weight: bold;
+            color: #1976d2;
+            margin-bottom: 3px;
+        }
+
+        .employee-details {
+            font-size: 10px;
+            color: #666;
+            margin-bottom: 3px;
+            line-height: 1.2;
+        }
+
+        .confidence {
+            font-size: 10px;
+            color: #4caf50;
+            font-weight: 600;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="title">Control de Asistencia</h1>
+        
+        <div class="status online" id="statusIndicator">
+            🟢 Sistema listo
+        </div>
+
+        <div class="main-buttons">
+            <button class="btn-main btn-entrada" id="entradaBtn" onclick="markAttendance('entrada')" type="button">
+                🟢 ENTRADA
+            </button>
+            <button class="btn-main btn-salida" id="salidaBtn" onclick="markAttendance('salida')" type="button">
+                🔴 SALIDA
+            </button>
+        </div>
+
+        <div class="camera-section" id="cameraSection">
+            <div class="camera-container" id="cameraContainer">
+                <div class="camera-placeholder" id="cameraPlaceholder">
+                    <div>📷 Cámara inactiva</div>
+                    <div style="font-size: 10px; margin-top: 3px;">Presiona un botón</div>
+                </div>
+                <video class="camera hidden" id="videoElement" autoplay playsinline></video>
+                <div class="face-overlay" id="faceOverlay" style="display: none;"></div>
+            </div>
+
+            <button class="photo-button hidden" id="photoButton" onclick="takePhoto()" type="button">
+                📸 TOMAR FOTO
+            </button>
+
+            <button class="cancel-btn hidden" id="cancelBtn" onclick="cancelProcess()" type="button">
+                ❌ Cancelar
+            </button>
+        </div>
+
+        <div class="result hidden" id="resultMessage"></div>
+        <div class="employee-info hidden" id="employeeInfo"></div>
+    </div>
+
+    <div class="loading hidden" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loadingText">Procesando...</div>
+    </div>
+
+    <script>
+        // Configuración - CONEXIÓN AL BACKEND
+        const API_BASE_URL = 'https://dccba15cdb4f.ngrok-free.app/api';
+        const VERIFICATION_TIMEOUT = 15;
+
+        // Variables globales
+        let stream = null;
+        let isCameraActive = false;
+        let isProcessing = false;
+        let currentProcessType = null;
+
+        // Elementos del DOM
+        const videoElement = document.getElementById('videoElement');
+        const cameraPlaceholder = document.getElementById('cameraPlaceholder');
+        const cameraSection = document.getElementById('cameraSection');
+        const entradaBtn = document.getElementById('entradaBtn');
+        const salidaBtn = document.getElementById('salidaBtn');
+        const photoButton = document.getElementById('photoButton');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const faceOverlay = document.getElementById('faceOverlay');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const loadingText = document.getElementById('loadingText');
+        const resultMessage = document.getElementById('resultMessage');
+        const employeeInfo = document.getElementById('employeeInfo');
+        const statusIndicator = document.getElementById('statusIndicator');
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 Iniciando aplicación...');
+            checkSystemStatus();
+            requestCameraPermissionsEarly();
+            setInterval(checkSystemStatus, 30000);
+        });
+
+        async function requestCameraPermissionsEarly() {
+            try {
+                if (!navigator.mediaDevices) return;
+                const testStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+                if (testStream) {
+                    testStream.getTracks().forEach(track => track.stop());
+                }
+            } catch (error) {
+                console.warn('Error pre-solicitando permisos:', error.name);
+            }
+        }
+
+        async function checkSystemStatus() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/health/`);
+                const data = await response.json();
+                
+                if (data.status === 'OK') {
+                    statusIndicator.innerHTML = '🟢 Sistema listo';
+                    statusIndicator.className = 'status online';
+                    entradaBtn.disabled = false;
+                    salidaBtn.disabled = false;
+                } else {
+                    throw new Error('Sistema no disponible');
+                }
+            } catch (error) {
+                statusIndicator.innerHTML = '🔴 Sin conexión';
+                statusIndicator.className = 'status offline';
+                entradaBtn.disabled = true;
+                salidaBtn.disabled = true;
+                console.error('Error verificando sistema:', error);
+            }
+        }
+
+        async function markAttendance(type) {
+            if (isProcessing) return;
+
+            currentProcessType = type;
+            
+            try {
+                clearResult();
+                cameraSection.classList.add('active');
+                entradaBtn.disabled = true;
+                salidaBtn.disabled = true;
+                cancelBtn.classList.remove('hidden');
+                
+                showLoading(`Activando cámara para ${type.toUpperCase()}...`);
+                
+                await startCameraAggressively();
+                
+                hideLoading();
+                photoButton.classList.remove('hidden');
+                showResult(`📸 Presiona TOMAR FOTO`, 'success');
+                
+            } catch (error) {
+                console.error('❌ Error en markAttendance:', error);
+                hideLoading();
+                showResult(`❌ ${error.message}`, 'error');
+                resetInterface();
+            }
+        }
+
+        async function startCameraAggressively() {
+            if (!navigator.mediaDevices) {
+                throw new Error('Tu navegador no soporta acceso a la cámara');
+            }
+
+            const configurations = [
+                { video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } },
+                { video: { facingMode: 'user' } },
+                { video: true }
+            ];
+
+            let lastError = null;
+
+            for (let i = 0; i < configurations.length; i++) {
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia(configurations[i]);
+                    
+                    if (stream && stream.getVideoTracks().length > 0) {
+                        videoElement.srcObject = stream;
+                        
+                        await new Promise((resolve, reject) => {
+                            videoElement.onloadedmetadata = resolve;
+                            videoElement.onerror = reject;
+                            setTimeout(reject, 5000);
+                        });
+                        
+                        cameraPlaceholder.style.display = 'none';
+                        videoElement.classList.remove('hidden');
+                        faceOverlay.style.display = 'block';
+                        
+                        isCameraActive = true;
+                        return;
+                    }
+                } catch (error) {
+                    lastError = error;
+                    if (stream) {
+                        stream.getTracks().forEach(track => track.stop());
+                        stream = null;
+                    }
+                    continue;
+                }
+            }
+            
+            let errorMessage = 'No se pudo acceder a la cámara. ';
+            if (lastError) {
+                switch (lastError.name) {
+                    case 'NotAllowedError':
+                        errorMessage += 'Permite el acceso a la cámara en la configuración del navegador.';
+                        break;
+                    default:
+                        errorMessage += `Error: ${lastError.message}`;
+                }
+            }
+            throw new Error(errorMessage);
+        }
+
+        async function takePhoto() {
+            if (!isCameraActive || isProcessing) {
+                showResult('❌ Cámara no disponible', 'error');
+                return;
+            }
+
+            try {
+                photoButton.disabled = true;
+                showResult('📸 Capturando...', 'success');
+                
+                // CAPTURA INMEDIATA
+                await new Promise(resolve => setTimeout(resolve, 300));
+                
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.width = videoElement.videoWidth;
+                canvas.height = videoElement.videoHeight;
+                
+                context.drawImage(videoElement, 0, 0);
+                const imageDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+
+                await processPhoto(imageDataUrl, currentProcessType);
+                
+            } catch (error) {
+                console.error('❌ Error tomando foto:', error);
+                showResult('❌ Error al tomar la foto', 'error');
+            } finally {
+                photoButton.disabled = false;
+            }
+        }
+
+        async function processPhoto(photoData, type) {
+            try {
+                isProcessing = true;
+                showLoading(`Procesando ${type.toUpperCase()}...`);
+
+                const requestData = {
+                    photo: photoData,
+                    type: type,
+                    latitude: null,
+                    longitude: null,
+                    address: 'Registro Web Facial'
+                };
+
+                const response = await fetch(`${API_BASE_URL}/verify-face/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestData)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showEmployeeInfo(data.employee, data.verification, type);
+                    showResult(`✅ ¡${type.toUpperCase()} REGISTRADA!`, 'success');
+                    
+                    setTimeout(() => {
+                        resetInterface();
+                    }, 2500);
+                    
+                } else {
+                    showResult(`❌ ${data.message || 'Rostro no reconocido'}`, 'error');
+                    
+                    setTimeout(() => {
+                        clearResult();
+                        showResult(`📸 Puedes tomar otra foto`, 'success');
+                    }, 3000);
+                }
+
+            } catch (error) {
+                console.error('❌ Error en verificación:', error);
+                showResult('❌ Error de conexión', 'error');
+                
+            } finally {
+                isProcessing = false;
+                hideLoading();
+            }
+        }
+
+        function cancelProcess() {
+            resetInterface();
+            showResult('🚫 Proceso cancelado', 'error');
+        }
+
+        function resetInterface() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            
+            videoElement.classList.add('hidden');
+            faceOverlay.style.display = 'none';
+            cameraPlaceholder.style.display = 'flex';
+            cameraPlaceholder.innerHTML = '<div>📷 Cámara inactiva</div><div style="font-size: 10px; margin-top: 3px;">Presiona un botón</div>';
+            cameraSection.classList.remove('active');
+            
+            photoButton.classList.add('hidden');
+            cancelBtn.classList.add('hidden');
+            
+            entradaBtn.disabled = false;
+            salidaBtn.disabled = false;
+            
+            isCameraActive = false;
+            isProcessing = false;
+            currentProcessType = null;
+            
+            setTimeout(() => {
+                clearResult();
+            }, 1500);
+        }
+
+        function showEmployeeInfo(employee, verification, type) {
+            const timestamp = new Date().toLocaleString('es-CL');
+            
+            employeeInfo.innerHTML = `
+                <div class="employee-name">${employee.name}</div>
+                <div class="employee-details">
+                    📋 ${employee.employee_id} | 🆔 ${employee.rut}<br>
+                    🏢 ${employee.department} | 📍 ${type.toUpperCase()}
+                </div>
+                <div class="confidence">
+                    🎯 ${verification.confidence} | ⏰ ${timestamp}
+                </div>
+            `;
+            
+            employeeInfo.classList.remove('hidden');
+        }
+
+        function showLoading(text) {
+            loadingText.textContent = text;
+            loadingOverlay.classList.remove('hidden');
+        }
+
+        function hideLoading() {
+            loadingOverlay.classList.add('hidden');
+        }
+
+        function showResult(message, type) {
+            resultMessage.textContent = message;
+            resultMessage.className = `result ${type}`;
+            resultMessage.classList.remove('hidden');
+        }
+
+        function clearResult() {
+            resultMessage.classList.add('hidden');
+            employeeInfo.classList.add('hidden');
+        }
+
+        window.addEventListener('beforeunload', function() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+        });
+    </script>
+</body>
+</html>
